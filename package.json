@@ -1,0 +1,14 @@
+{
+  "name": "code-only-explainer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A CGP Grey-style explainer video rendered entirely from code: no drawing app, no stock assets, no recorded audio.",
+  "scripts": {
+    "preview": "node tools/serve.js",
+    "audio": "node src/audio/score.js out/score.wav",
+    "render": "node render.js",
+    "build": "npm run audio && npm run render"
+  },
+  "engines": { "node": ">=20" }
+}
