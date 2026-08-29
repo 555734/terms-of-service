@@ -1,10 +1,12 @@
 import {
   paper, INK, W, H, CX, CY,
   person, raised, row, crowd, text, num, cross, strike, tick, arrow, qmark, photo,
+  prcFlag, partyFlag, seal, booklet, ballotBox, placePanel,
 } from './engine/shot.js';
 import { hammerSickle } from './engine/props.js';
 import { starPath, outlined, JP } from './engine/draw.js';
 import { span, ease, clamp, lerp } from './engine/util.js';
+import { TIMING } from './ccp3-timing.js';
 
 // Each cut owns its own frame. There is no shared layout, no persistent bar,
 // no diagram that every shot hangs off - the only thing reused between cuts is
@@ -39,6 +41,13 @@ function emblem(g, x, y, r, prog = 1) {
   g.restore();
 }
 
+const mark = (g, x, y, r) => {
+  const disc = new Path2D();
+  disc.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = INK.gold;
+  hammerSickle(g, x, y, r * 1.15, INK.gold, 0.05);
+};
+
 function sheet(g, x, y, w, h, prog = 1, lines = 6) {
   if (prog <= 0) return;
   g.save();
@@ -72,12 +81,30 @@ function gateBar(g, y, label, prog, done) {
   tick(g, W - 200, y - 46, 30, done);
 }
 
+function hallDraw(g, cx, baseY, w) {
+  const h = w * 0.40;
+  g.fillStyle = INK.line;
+  g.fillRect(cx - w / 2, baseY - h * 0.12, w, h * 0.12);
+  g.fillRect(cx - w * 0.46, baseY - h * 0.72, w * 0.92, h * 0.60);
+  g.fillRect(cx - w * 0.50, baseY - h * 0.80, w, h * 0.10);
+  g.fillRect(cx - w * 0.20, baseY - h * 1.00, w * 0.40, h * 0.22);
+  g.fillRect(cx - w * 0.24, baseY - h * 1.06, w * 0.48, h * 0.07);
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 16; i++) {
+    const x = cx - w * 0.43 + (i / 15) * w * 0.86;
+    g.fillRect(x - w * 0.008, baseY - h * 0.66, w * 0.016, h * 0.50);
+  }
+  g.globalCompositeOperation = 'source-over';
+  starPath(g, cx, baseY - h * 1.24, w * 0.036, INK.party, w * 0.005, INK.line);
+}
+
 export const CUTS = [
   { id: 1, dur: 6.0, says: ['あなたが中国共産党のトップ、中央委員会総書記になりたいとしましょう。'],
     draw(g, u) {
-      person(g, 400, 660, 76, { ink: INK.hero, alpha: clamp(p(u, 0, 0.5) * 3) });
-      post(g, 950, 300, 130, p(u, 1.6, 0.6));
-      arrow(g, 560, 380, 800, 320, { p: p(u, 2.6, 0.6), thick: 30, color: INK.hero });
+      person(g, 330, 660, 76, { ink: INK.hero, alpha: clamp(p(u, 0, 0.5) * 3) });
+      partyFlag(g, 1050, 250, 300, { phase: u * 2.2, p: p(u, 1.6, 0.6), emblemFn: mark });
+      post(g, 1050, 560, 86, p(u, 3.4, 0.5));
+      arrow(g, 470, 400, 760, 400, { p: p(u, 2.6, 0.6), thick: 30, color: INK.hero });
     } },
 
   { id: 2, dur: 4.0, says: ['どんな条件が必要でしょうか？'],
@@ -88,11 +115,17 @@ export const CUTS = [
 
   { id: 3, dur: 8.0, says: ['意外なことに、党の規約には総書記になるための最低年齢も学歴も職歴も書かれていません。'],
     draw(g, u) {
-      photo(g, 400, 360, 480, 620, '中国共産党規約（表紙・条文ページ）', { p: p(u, 0, 0.5) });
+      photo(g, 400, 360, 400, 540, '中国共産党規約（表紙・条文ページ）', {
+        p: p(u, 0, 0.5),
+        fallback: (gg, x, y, w, h) => booklet(gg, x, y, w, h, '中国共産党規約', { emblemFn: mark }),
+      });
       ['年齢', '学歴', '職歴'].forEach((s, i) => {
         const q = p(u, 2.2 + i * 1.1, 0.4);
-        text(g, s, 960, 180 + i * 195, { size: 82, p: q, color: INK.soft });
-        strike(g, 960, 180 + i * 195, 210, p(u, 2.6 + i * 1.1, 0.4));
+        text(g, s, 960, 165 + i * 175, { size: 78, p: q, color: INK.soft });
+        strike(g, 960, 165 + i * 175, 200, p(u, 2.6 + i * 1.1, 0.4));
+      });
+      text(g, 'どれも書かれていない', 960, 610, {
+        size: 46, p: p(u, 8.2, 0.6), color: INK.party,
       });
     } },
 
@@ -138,9 +171,9 @@ export const CUTS = [
 
   { id: 10, dur: 8.0, says: ['しかも新しい最高指導部を決める過程では、誰でも手を挙げるような公開型の選抜は行われませんでした。'],
     draw(g, u) {
-      person(g, 430, 690, 88, { ink: INK.hero, arms: u > 1.0 ? raised : null });
-      text(g, '立候補', 430, 120, { size: 60, p: p(u, 1.6, 0.5), color: INK.soft });
-      cross(g, 900, 380, 200, p(u, 3.2, 0.5));
+      person(g, 330, 690, 84, { ink: INK.hero, arms: u > 1.0 ? raised : null });
+      ballotBox(g, 900, 380, 300, { p: p(u, 1.6, 0.5) });
+      cross(g, 900, 380, 170, p(u, 3.4, 0.5));
     } },
 
   { id: 11, dur: 8.5, says: ['候補者は党の上層部で推薦や意見聴取を重ねながら絞り込まれ、最終的に中央委員会で選ばれます。'],
@@ -155,8 +188,8 @@ export const CUTS = [
       g.strokeRect(180, 180, W - 360, h);
       g.restore();
       text(g, '非公開', CX, 360, { size: 96, p: p(u, 1.4, 0.5), color: '#ffffff' });
-      text(g, '推薦 ・ 意見聴取', CX, 640, { size: 46, p: p(u, 3.4, 0.5), color: INK.soft });
-      text(g, '決めるのは中央委員会', CX, 700, { size: 46, p: p(u, 6.0, 0.5), color: INK.party });
+      text(g, '推薦 ・ 意見聴取', 380, 650, { size: 46, p: p(u, 3.4, 0.5), color: INK.soft });
+      seal(g, 990, 620, 78, '中央委員会', { p: p(u, 6.0, 0.5) });
     } },
 
   { id: 12, dur: 5.0, says: ['では、この7人に入るにはどうすればいいのでしょうか？'],
@@ -207,9 +240,9 @@ export const CUTS = [
 
   { id: 18, dur: 5.0, says: ['政治局を選ぶのも中央委員会です。'],
     draw(g, u) {
-      text(g, '中央委員会', CX, 200, { size: 110, p: p(u, 0.2, 0.5), color: INK.party });
-      arrow(g, CX, 300, CX, 480, { p: p(u, 1.4, 0.5), thick: 30 });
-      row(g, 12, CX, 690, 24, 18, { color: INK.party, reveal: p(u, 2.2, 0.6) });
+      seal(g, 330, 280, 110, '中央委員会', { p: p(u, 0.2, 0.5) });
+      arrow(g, 500, 300, 760, 300, { p: p(u, 1.6, 0.5), thick: 30 });
+      row(g, 12, 940, 560, 26, 18, { color: INK.party, reveal: p(u, 2.4, 0.6) });
     } },
 
   { id: 19, dur: 5.5, says: ['そこで今度は、あなた自身が中央委員会まで入り込みます。'],
@@ -243,16 +276,29 @@ export const CUTS = [
 
   { id: 24, dur: 6.5, says: ['中央委員を選ぶのは5年に一度開かれる全国代表大会です。'],
     draw(g, u) {
-      photo(g, CX, 330, 900, 500, '人民大会堂 / 全国代表大会の会場', { p: p(u, 0, 0.5) });
-      text(g, '全国代表大会 ・ 5年に一度', CX, 650, { size: 54, p: p(u, 2.2, 0.5), color: INK.party });
+      photo(g, CX, 330, 820, 420, '人民大会堂 / 全国代表大会の会場', {
+        p: p(u, 0, 0.5),
+        fallback: (gg, x, y, w) => hallDraw(gg, x, y + 150, w),
+      });
+      prcFlag(g, 240, 230, 190, { phase: u * 2.0, p: p(u, 1.8, 0.5) });
+      partyFlag(g, 1040, 230, 190, { phase: u * 2.0 + 1, p: p(u, 2.2, 0.5), emblemFn: mark });
+      text(g, '全国代表大会 ・ 5年に一度', CX, 640, { size: 54, p: p(u, 3.0, 0.5), color: INK.party });
     } },
 
   { id: 25, dur: 8.5, says: ['2022年の全国代表大会には2296人の代表が集まり、そこで205人の中央委員が選ばれました。'],
     draw(g, u) {
-      crowd(g, { x: 90, y: 90, w: 1100, h: 440, n: 2296, R: 4.5, reveal: p(u, 0.2, 1.6) });
-      num(g, '2,296', 330, 640, { size: 130, p: p(u, 2.4, 0.5), color: INK.line });
-      arrow(g, 560, 630, 720, 630, { p: p(u, 5.2, 0.4), thick: 22 });
-      num(g, '205', 960, 640, { size: 130, p: p(u, 5.8, 0.5) });
+      crowd(g, { x: 90, y: 70, w: 1100, h: 420, n: 2296, R: 4.5, reveal: p(u, 0.2, 1.6) });
+      const pick = p(u, 8.4, 1.8);
+      if (pick > 0) {
+        g.save();
+        g.globalAlpha *= clamp(pick * 2);
+        crowd(g, { x: 90, y: 70, w: 1100, h: 420, n: 2296, R: 4.5,
+          reveal: pick * 0.089, color: INK.party, seed: 5 });
+        g.restore();
+      }
+      num(g, '2,296', 330, 610, { size: 120, p: p(u, 2.4, 0.5), color: INK.line });
+      arrow(g, 555, 600, 715, 600, { p: p(u, 5.2, 0.4), thick: 22 });
+      num(g, '205', 960, 610, { size: 120, p: p(u, 5.8, 0.5) });
     } },
 
   { id: 26, dur: 8.0, says: ['しかも誰でも「中央委員に立候補します」と大会当日に名乗り出るわけではありません。'],
@@ -311,9 +357,16 @@ export const CUTS = [
 
   { id: 33, dur: 6.0, says: ['たとえば2022年に常務委員へ上がった李強は上海市党委員会書記。'],
     draw(g, u) {
-      photo(g, CX, 320, 420, 420, '李強 の公式写真', { p: p(u, 0.2, 0.5) });
-      text(g, '李強', CX, 580, { size: 66, p: p(u, 1.2, 0.5) });
-      text(g, '上海市党委員会書記', CX, 650, { size: 40, p: p(u, 1.8, 0.5), color: INK.party });
+      photo(g, CX, 300, 520, 380, '李強 の公式写真', {
+        p: p(u, 0.2, 0.5),
+        fallback: (gg, x, y, w, h) => placePanel(gg, x, y, w, h, [
+          { u: 0.58, v: 0.22, label: '北京' },
+          { u: 0.74, v: 0.52, label: '上海', on: true },
+          { u: 0.52, v: 0.82, label: '広東' },
+        ]),
+      });
+      text(g, '李強', CX, 570, { size: 62, p: p(u, 1.2, 0.5) });
+      text(g, '上海市党委員会書記', CX, 640, { size: 40, p: p(u, 1.8, 0.5), color: INK.party });
     } },
 
   { id: 34, dur: 11.0, says: ['蔡奇は北京市党委員会書記。', '李希は広東省党委員会書記。', '丁薛祥は党中央弁公庁主任でした。'],
@@ -326,17 +379,41 @@ export const CUTS = [
       ];
       people.forEach(([who, role, at], i) => {
         const q = p(u, at, 0.5);
-        const x = 330 + (i % 2) * 620, y = 175 + Math.floor(i / 2) * 305;
-        photo(g, x, y, 200, 200, `${who} の公式写真`, { p: q });
-        text(g, who, x, y + 135, { size: 38, p: q });
-        text(g, role, x, y + 178, { size: 25, p: q, color: INK.party });
+        const x = 330 + (i % 2) * 620, y = 190 + Math.floor(i / 2) * 300;
+        photo(g, x, y, 190, 190, `${who} の公式写真`, {
+          p: q,
+          fallback: (gg, fx, fy, fw) => {
+            gg.fillStyle = '#efeade';
+            gg.beginPath();
+            gg.arc(fx, fy, fw / 2, 0, Math.PI * 2);
+            gg.fill();
+            gg.strokeStyle = INK.soft;
+            gg.lineWidth = 5;
+            gg.stroke();
+            person(gg, fx, fy + fw * 0.42, fw * 0.16, { ink: INK.soft });
+          },
+        });
+        text(g, who, x, y + 130, { size: 38, p: q });
+        text(g, role, x, y + 172, { size: 25, p: q, color: INK.party });
       });
     } },
 
   { id: 35, dur: 7.5, says: ['つまり中央委員になったところで「あと一回昇進すればトップ」というわけではありません。'],
     draw(g, u) {
-      text(g, 'あと一回昇進すればトップ', CX, 330, { size: 62, p: p(u, 0.4, 0.5), color: INK.soft });
-      strike(g, CX, 330, 680, p(u, 4.0, 0.6));
+      text(g, 'あと一回昇進すればトップ', CX, 280, { size: 62, p: p(u, 0.4, 0.5), color: INK.soft });
+      strike(g, CX, 280, 680, p(u, 4.0, 0.6));
+      [0, 1, 2].forEach((i) => {
+        const q = p(u, 7.4 + i * 1.5, 0.5);
+        if (q <= 0) return;
+        g.save();
+        g.globalAlpha *= clamp(q * 3);
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = INK.line;
+        g.lineWidth = 6;
+        g.fillRect(420 + i * 160, 560 - i * 70, 150, 70);
+        g.strokeRect(420 + i * 160, 560 - i * 70, 150, 70);
+        g.restore();
+      });
     } },
 
   { id: 36, dur: 9.5, says: ['そこからさらに巨大な地方組織や中央組織を任され、政治局に入る候補として名前が出るところまで登る必要があります。'],
@@ -355,7 +432,12 @@ export const CUTS = [
         g.strokeRect(x, y, 175, 88);
         g.restore();
       }
-      person(g, 190, 640, 40, { ink: INK.hero, alpha: clamp(p(u, 0.2, 0.4) * 3) });
+      // Walk the steps across the whole cut, so the shot keeps moving for as
+      // long as the sentence runs.
+      const climb = ease.inOut(clamp((u - 0.6) / Math.max(2, (this.dur ?? 9.5) - 1.8)));
+      const step = Math.min(steps - 1, climb * steps);
+      person(g, 215 + step * 175, 640 - Math.floor(step) * 88, 40,
+        { ink: INK.hero, alpha: clamp(p(u, 0.2, 0.4) * 3) });
     } },
 
   { id: 37, dur: 5.0, says: ['では、そのキャリアはどこから始めればいいのでしょうか？'],
@@ -366,8 +448,8 @@ export const CUTS = [
 
   { id: 38, dur: 6.0, says: ['ようやくここで、中国共産党員になります。'],
     draw(g, u) {
-      person(g, 400, 660, 80, { ink: INK.hero });
-      emblem(g, 950, 340, 150, p(u, 1.6, 0.6));
+      person(g, 350, 660, 80, { ink: INK.hero });
+      partyFlag(g, 1000, 300, 320, { phase: u * 2.2, p: p(u, 1.6, 0.6), emblemFn: mark });
     } },
 
   { id: 39, dur: 9.0, says: ['入党できるのは18歳以上で、党の綱領と規約を認め、党組織で活動し、党の決定に従い、党費を納める意思がある人です。'],
@@ -382,8 +464,8 @@ export const CUTS = [
     draw(g, u) {
       sheet(g, 380, 360, 420, 540, p(u, 0, 0.5), 7);
       text(g, '入党申請書', 380, 660, { size: 44, p: p(u, 0.6, 0.5), color: INK.soft });
-      tick(g, 900, 300, 70, p(u, 1.6, 0.7));
-      cross(g, 900, 300, 105, p(u, 5.0, 0.45));
+      tick(g, 940, 250, 70, p(u, 1.6, 0.7));
+      seal(g, 940, 470, 86, '不受理', { p: p(u, 5.0, 0.5) });
     } },
 
   { id: 41, dur: 6.5, says: ['まず入党を申請します。', '次に正式な党員2人に紹介人になってもらいます。'],
@@ -412,9 +494,10 @@ export const CUTS = [
 
   { id: 44, dur: 5.5, says: ['おめでとうございます。これであなたは中国共産党員です。'],
     draw(g, u) {
-      person(g, CX, 690, 96, { ink: INK.hero, mouth: 'smile' });
-      const q = p(u, 1.2, 0.5);
-      if (q > 0) starPath(g, CX, 690 - 4.6 * 96 + 1.75 * 96, 34 * clamp(q * 3), INK.party, 5, INK.line);
+      person(g, 420, 690, 92, { ink: INK.hero, mouth: 'smile' });
+      const q = p(u, 1.0, 0.5);
+      if (q > 0) starPath(g, 420, 690 - 4.6 * 92 + 1.75 * 92, 32 * clamp(q * 3), INK.party, 5, INK.line);
+      booklet(g, 960, 360, 260, 350, '党員証', { p: p(u, 2.0, 0.6), emblemFn: mark });
     } },
 
   { id: 45, dur: 7.0, says: ['そして2025年末、中国共産党員は1億128万6000人。', 'あなたはその1人です。'],
@@ -423,11 +506,37 @@ export const CUTS = [
       text(g, '1億128万6000人', CX, 660, { size: 92, p: p(u, 2.4, 0.5), color: INK.party });
     } },
 
-  { id: 46, dur: 11.2, says: ['あとは、この1億人の集団から上へ登っていくだけです。', '参考までに2022年に政治局常務委員になった7人は、その時点ですでに入党からおよそ38年から48年が経っていました。'],
+  { id: 46, dur: 5.5, says: ['あとは、この1億人の集団から上へ登っていくだけです。'],
     draw(g, u) {
-      person(g, 300, 660, 70, { ink: INK.hero });
-      arrow(g, 560, 500, 560, 180, { p: p(u, 0.6, 0.6), thick: 30, color: INK.hero });
-      num(g, '38〜48年', 900, 380, { size: 130, p: p(u, 4.4, 0.6), color: INK.block });
+      crowd(g, { x: 70, y: 470, w: 1140, h: 210, n: 640, R: 5 });
+      person(g, 300, 700, 62, { ink: INK.hero });
+      arrow(g, 660, 560, 660, 130, { p: p(u, 0.7, 0.7), thick: 34, color: INK.hero });
+    } },
+
+  { id: 47, dur: 6.0, says: ['参考までに2022年に政治局常務委員になった7人は、'],
+    draw(g, u) {
+      row(g, 7, CX, 430, 52, 34, { color: INK.party, reveal: p(u, 0.2, 0.9) });
+      text(g, '2022年', CX, 170, { size: 68, p: p(u, 1.6, 0.5), color: INK.soft });
+    } },
+
+  { id: 48, dur: 9.0, says: ['その時点ですでに入党からおよそ38年から48年が経っていました。'],
+    draw(g, u) {
+      row(g, 7, CX, 250, 30, 26, { color: INK.party });
+      // A bar of years, filling to show how much of a life this takes.
+      const x0 = 180, x1 = 1100, y = 430;
+      g.strokeStyle = INK.faint;
+      g.lineWidth = 34;
+      g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+      g.strokeStyle = INK.block;
+      g.lineWidth = 34;
+      g.beginPath();
+      g.moveTo(x0, y);
+      g.lineTo(lerp(x0, x1, ease.out(p(u, 1.6, 2.6))), y);
+      g.stroke();
+      text(g, '入党', x0, y + 70, { size: 34, p: p(u, 1.4, 0.5), color: INK.soft });
+      text(g, '常務委員', x1, y + 70, { size: 34, p: p(u, 3.4, 0.5), color: INK.party });
+      num(g, '38〜48年', CX, 580, { size: 120, p: p(u, 4.6, 0.6), color: INK.block });
     } },
 
   { id: 47, dur: 9.5, says: ['なのでここからは少し長いです。', '党や政府の組織で実績を積み、地方や中央で昇進を重ね、まず全国代表大会で中央委員候補に選ばれるところまで進みます。'],
@@ -467,10 +576,11 @@ export const CUTS = [
 
   { id: 50, dur: 7.5, says: ['そして中央委員会で選ばれれば', '最後の1人。中国共産党中央委員会総書記です。'],
     draw(g, u) {
-      post(g, 900, 280, 140, p(u, 1.8, 0.6));
-      person(g, 360, 660, 74, { ink: INK.hero, mouth: 'smile', alpha: clamp(p(u, 0, 0.4) * 3) });
-      arrow(g, 500, 400, 740, 330, { p: p(u, 3.2, 0.5), thick: 26, color: INK.hero });
-      text(g, '中国共産党中央委員会総書記', CX, 640, { size: 50, p: p(u, 4.6, 0.6), color: INK.party });
+      partyFlag(g, 900, 210, 250, { phase: u * 2.0, p: p(u, 1.8, 0.6), emblemFn: mark });
+      post(g, 900, 500, 96, p(u, 2.6, 0.6));
+      person(g, 330, 660, 74, { ink: INK.hero, mouth: 'smile', alpha: clamp(p(u, 0, 0.4) * 3) });
+      arrow(g, 470, 430, 730, 430, { p: p(u, 3.4, 0.5), thick: 26, color: INK.hero });
+      text(g, '中国共産党中央委員会総書記', CX, 670, { size: 50, p: p(u, 4.8, 0.6), color: INK.party });
     } },
 
   { id: 51, dur: 11.0, says: ['これがキャリアパスです。', '18歳以上で入党を申請し、2人の党員から紹介を受け、党支部と上級組織の審査を通り、1年間の予備期間を終える。'],
@@ -502,8 +612,10 @@ export const CUTS = [
 
   { id: 54, dur: 6.5, says: ['1億人以上いる党員の頂点、たった1人の総書記です。'],
     draw(g, u) {
-      post(g, CX, 320, 190, p(u, 0.2, 0.6));
-      text(g, 'たった1人', CX, 600, { size: 76, p: p(u, 2.2, 0.5) });
+      prcFlag(g, 250, 240, 230, { phase: u * 2.0, p: p(u, 1.4, 0.5) });
+      partyFlag(g, 1030, 240, 230, { phase: u * 2.0 + 1, p: p(u, 1.8, 0.5), emblemFn: mark });
+      post(g, CX, 340, 150, p(u, 0.2, 0.6));
+      text(g, 'たった1人', CX, 620, { size: 76, p: p(u, 2.6, 0.5) });
     } },
 
   { id: 55, dur: 4.5, says: ['理論上、道はあります。'],
@@ -535,10 +647,12 @@ export const CUTS = [
 ];
 
 let acc = 0;
-export const MARKS = CUTS.map((c) => {
+export const MARKS = CUTS.map((c, i) => {
+  const id = i + 1;
+  const dur = TIMING[id] ?? c.dur;
   const start = acc;
-  acc += c.dur;
-  return { ...c, start, end: acc };
+  acc += dur;
+  return { ...c, id, baseDur: c.dur, dur, start, end: acc };
 });
 
 export const film = {

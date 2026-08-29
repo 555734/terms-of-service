@@ -203,11 +203,18 @@ export function qmark(g, x, y, size, p = 1, color = INK.party) {
 const images = new Map();
 export function useAsset(name, url) { images.set(name, url); }
 const loaded = new Map();
-export function photo(g, x, y, w, h, caption, { p = 1 } = {}) {
+export function photo(g, x, y, w, h, caption, { p = 1, fallback = null } = {}) {
   if (p <= 0) return;
   g.save();
   g.globalAlpha *= clamp(p * 3);
   const img = loaded.get(caption);
+  // Until artwork is supplied the slot draws its own stand-in, so the film is
+  // finished rather than full of empty boxes; the photo replaces it later.
+  if (!img && fallback) {
+    fallback(g, x, y, w, h);
+    g.restore();
+    return;
+  }
   if (img && img.complete && img.naturalWidth) {
     const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
     g.save();
@@ -252,3 +259,200 @@ export function photo(g, x, y, w, h, caption, { p = 1 } = {}) {
 }
 
 export { paper, INK, VIEW };
+
+// --- material props -------------------------------------------------------
+// Everything below is drawn from geometry: flags, seals, documents, cards.
+
+function starAt(g, x, y, r, rot, fill) {
+  const q = new Path2D();
+  for (let i = 0; i < 10; i++) {
+    const a = rot - Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.382 : r;
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    if (i === 0) q.moveTo(px, py); else q.lineTo(px, py);
+  }
+  q.closePath();
+  g.fillStyle = fill;
+  g.fill(q);
+}
+
+function cloth(g, x, y, w, h, phase, fill) {
+  const wave = (t) => Math.sin(t * 5.4 + phase) * h * 0.07 * t;
+  const q = new Path2D();
+  q.moveTo(x, y);
+  for (let i = 0; i <= 26; i++) q.lineTo(x + (i / 26) * w, y + wave(i / 26));
+  for (let i = 26; i >= 0; i--) q.lineTo(x + (i / 26) * w, y + h + wave(i / 26) * 1.15);
+  q.closePath();
+  g.fillStyle = fill;
+  g.fill(q);
+  g.strokeStyle = INK.line;
+  g.lineWidth = Math.max(3, w * 0.012);
+  g.lineJoin = 'round';
+  g.stroke(q);
+  return { q, wave };
+}
+
+function pole(g, x, top, len) {
+  g.strokeStyle = '#7b6a4f';
+  g.lineWidth = 9;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x, top);
+  g.lineTo(x, top + len);
+  g.stroke();
+}
+
+/** The national flag: red field, one large star and four smaller ones. */
+export function prcFlag(g, x, y, w, { phase = 0, p = 1, staff = true } = {}) {
+  if (p <= 0) return;
+  const h = w * (2 / 3);
+  g.save();
+  g.globalAlpha *= clamp(p * 3);
+  const sc = lerp(0.7, 1, ease.pop(clamp(p * 1.3)));
+  g.translate(x, y);
+  g.scale(sc, sc);
+  if (staff) pole(g, -w / 2 - 6, -h / 2 - 26, h + 190);
+  const x0 = -w / 2, y0 = -h / 2;
+  const { q, wave } = cloth(g, x0, y0, w, h, phase, '#de2910');
+  g.save();
+  g.clip(q);
+  // Canonical layout on a 30 x 20 grid.
+  const u = w / 30;
+  const big = { x: x0 + 5 * u, y: y0 + 5 * u, r: 3 * u };
+  starAt(g, big.x, big.y + wave(5 / 30), big.r, 0, '#ffde00');
+  for (const [sx, sy] of [[10, 2], [12, 4], [12, 7], [10, 9]]) {
+    const px = x0 + sx * u, py = y0 + sy * u + wave(sx / 30);
+    starAt(g, px, py, 1 * u, Math.atan2(big.y - py, big.x - px) + Math.PI / 2, '#ffde00');
+  }
+  g.restore();
+  g.restore();
+}
+
+/** The Party flag: red field, hammer and sickle in the hoist. */
+export function partyFlag(g, x, y, w, { phase = 0, p = 1, staff = true, emblemFn } = {}) {
+  if (p <= 0) return;
+  const h = w * (2 / 3);
+  g.save();
+  g.globalAlpha *= clamp(p * 3);
+  const sc = lerp(0.7, 1, ease.pop(clamp(p * 1.3)));
+  g.translate(x, y);
+  g.scale(sc, sc);
+  if (staff) pole(g, -w / 2 - 6, -h / 2 - 26, h + 190);
+  const { q, wave } = cloth(g, -w / 2, -h / 2, w, h, phase, '#de2910');
+  g.save();
+  g.clip(q);
+  if (emblemFn) emblemFn(g, -w / 2 + w * 0.3, wave(0.3), h * 0.34);
+  g.restore();
+  g.restore();
+}
+
+/** Red seal, the stamp that says a body has decided something. */
+export function seal(g, x, y, r, label, { p = 1, tilt = -0.18 } = {}) {
+  if (p <= 0) return;
+  g.save();
+  g.globalAlpha *= clamp(p * 3) * 0.94;
+  g.translate(x, y);
+  g.rotate(tilt);
+  g.scale(lerp(1.9, 1, ease.pop(clamp(p * 1.5))), lerp(1.9, 1, ease.pop(clamp(p * 1.5))));
+  g.strokeStyle = '#c0170f';
+  g.lineWidth = r * 0.13;
+  g.strokeRect(-r, -r, r * 2, r * 2);
+  g.lineWidth = r * 0.05;
+  g.strokeRect(-r * 0.84, -r * 0.84, r * 1.68, r * 1.68);
+  g.fillStyle = '#c0170f';
+  g.font = `bold ${r * 0.52}px ${JP}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const chars = [...label];
+  const rows = chars.length > 2 ? 2 : 1;
+  const per = Math.ceil(chars.length / rows);
+  for (let r0 = 0; r0 < rows; r0++) {
+    g.fillText(chars.slice(r0 * per, (r0 + 1) * per).join(''), 0,
+      (r0 - (rows - 1) / 2) * r * 0.62);
+  }
+  g.restore();
+}
+
+/** Party membership booklet: red cover, emblem, title. */
+export function booklet(g, x, y, w, h, title, { p = 1, emblemFn } = {}) {
+  if (p <= 0) return;
+  g.save();
+  g.globalAlpha *= clamp(p * 3);
+  g.translate(x, y);
+  g.scale(lerp(0.8, 1, ease.pop(clamp(p * 1.3))), lerp(0.8, 1, ease.pop(clamp(p * 1.3))));
+  const q = new Path2D();
+  q.roundRect(-w / 2, -h / 2, w, h, 10);
+  g.fillStyle = '#c0170f';
+  g.fill(q);
+  g.strokeStyle = INK.line;
+  g.lineWidth = 6;
+  g.stroke(q);
+  g.fillStyle = 'rgba(0,0,0,0.16)';
+  g.fillRect(-w / 2 + 14, -h / 2, 9, h);
+  if (emblemFn) emblemFn(g, 0, -h * 0.16, h * 0.17);
+  g.fillStyle = '#ffe9a8';
+  g.font = `bold ${h * 0.1}px ${JP}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(title, 0, h * 0.22);
+  g.restore();
+}
+
+/** Ballot box, for the elections this process does not have. */
+export function ballotBox(g, x, y, w, { p = 1 } = {}) {
+  if (p <= 0) return;
+  const h = w * 0.82;
+  g.save();
+  g.globalAlpha *= clamp(p * 3);
+  const q = new Path2D();
+  q.roundRect(x - w / 2, y - h / 2, w, h, 10);
+  g.fillStyle = '#ffffff';
+  g.fill(q);
+  g.strokeStyle = INK.line;
+  g.lineWidth = 7;
+  g.stroke(q);
+  g.fillStyle = INK.line;
+  g.fillRect(x - w * 0.22, y - h / 2 - 9, w * 0.44, 14);
+  g.save();
+  g.translate(x + w * 0.05, y - h / 2 - 42);
+  g.rotate(0.22);
+  g.fillStyle = '#ffffff';
+  g.fillRect(-26, -34, 52, 68);
+  g.strokeStyle = INK.line;
+  g.lineWidth = 5;
+  g.strokeRect(-26, -34, 52, 68);
+  g.restore();
+  g.restore();
+}
+
+/**
+ * Schematic panel of where a post sits in the country - deliberately not a
+ * map, just relative placement, so it makes no claim about borders.
+ */
+export function placePanel(g, x, y, w, h, pins, { p = 1 } = {}) {
+  if (p <= 0) return;
+  g.save();
+  g.globalAlpha *= clamp(p * 3);
+  const q = new Path2D();
+  q.roundRect(x - w / 2, y - h / 2, w, h, 14);
+  g.fillStyle = '#f0ece2';
+  g.fill(q);
+  g.strokeStyle = INK.soft;
+  g.lineWidth = 5;
+  g.setLineDash([12, 10]);
+  g.stroke(q);
+  g.setLineDash([]);
+  pins.forEach((pin) => {
+    const px = x - w / 2 + pin.u * w, py = y - h / 2 + pin.v * h;
+    g.fillStyle = pin.on ? INK.party : INK.soft;
+    g.beginPath();
+    g.arc(px, py, pin.on ? 17 : 11, 0, Math.PI * 2);
+    g.fill();
+    g.font = `bold ${pin.on ? 34 : 26}px ${JP}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = pin.on ? INK.party : INK.soft;
+    g.fillText(pin.label, px, py + (pin.on ? 44 : 34));
+  });
+  g.restore();
+}

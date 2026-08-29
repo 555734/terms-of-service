@@ -69,21 +69,44 @@ if (stillAt !== null) {
   const last = Math.round(to * meta.fps);
   const total = last - first;
 
-  const audio = path.join(OUT, `${filmName}-score.wav`);
-  const useAudio = withAudio && !range && fs.existsSync(audio);
-  // The film burns in no sentences, so the narration rides along as a soft
-  // subtitle track: present for anyone who wants it, invisible by default.
+  const score = path.join(OUT, `${filmName}-score.wav`);
+  const voice = path.join(OUT, `${filmName}-voice.wav`);
   const subs = path.join(OUT, `${filmName}.srt`);
+  const useScore = withAudio && !range && fs.existsSync(score);
+  const useVoice = withAudio && !range && fs.existsSync(voice);
+  // The film burns in no sentences, so the narration also rides along as a
+  // soft subtitle track: present for anyone who wants it, invisible by default.
   const useSubs = !range && fs.existsSync(subs);
+
+  // Inputs after the frame pipe, in the order they are passed to ffmpeg.
+  const extra = [];
+  if (useScore) extra.push(score);
+  if (useVoice) extra.push(voice);
+  if (useSubs) extra.push(subs);
+  const idx = (file) => extra.indexOf(file) + 1;
+
+  // With narration present the score sits well under it.
+  const mix = useScore && useVoice
+    ? ['-filter_complex',
+       `[${idx(score)}:a]volume=0.18[m];[${idx(voice)}:a]volume=1.0[v];`
+       + '[m][v]amix=inputs=2:duration=longest:normalize=0[aout]']
+    : [];
+  const audioMap = useScore && useVoice ? ['-map', '[aout]']
+    : useVoice ? ['-map', `${idx(voice)}:a`]
+    : useScore ? ['-map', `${idx(score)}:a`]
+    : [];
+
   const target = path.join(OUT, `${filmName}${range ? `-${from}-${to}` : ''}.mp4`);
 
   const ff = spawn(ffmpegPath(), [
     '-y',
     '-f', 'image2pipe', '-framerate', String(meta.fps), '-i', 'pipe:0',
-    ...(useAudio ? ['-i', audio] : []),
-    ...(useSubs ? ['-i', subs] : []),
-    ...(useAudio ? ['-c:a', 'aac', '-b:a', '160k'] : []),
-    ...(useSubs ? ['-c:s', 'mov_text', '-metadata:s:s:0', 'language=jpn'] : []),
+    ...extra.flatMap((f) => ['-i', f]),
+    ...mix,
+    '-map', '0:v',
+    ...audioMap,
+    ...(useSubs ? ['-map', `${idx(subs)}:s`, '-c:s', 'mov_text', '-metadata:s:s:0', 'language=jpn'] : []),
+    ...(audioMap.length ? ['-c:a', 'aac', '-b:a', '176k'] : []),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', fast ? '20' : '17',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
     '-t', String(to - from),
