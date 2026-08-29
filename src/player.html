@@ -29,6 +29,7 @@
 
     window.__frame = frame;
     window.__meta = { duration: film.duration, fps: FPS };
+    window.__film = film;
 
     await document.fonts.ready;
     frame(0);
