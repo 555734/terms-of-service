@@ -14,16 +14,16 @@ const M = {
 
 export const figureHeight = (R) => (M.legY + 1) * R;
 
-function head(g, R, { mouth = 'flat' } = {}) {
+function head(g, R, { mouth = 'flat', ink = PALETTE.ink } = {}) {
   const lw = M.stroke * R;
   g.lineCap = 'round';
-  g.strokeStyle = PALETTE.ink;
+  g.strokeStyle = ink;
   g.lineWidth = lw;
   g.beginPath();
   g.arc(0, 0, R, 0, Math.PI * 2);
   g.stroke();
 
-  g.fillStyle = PALETTE.ink;
+  g.fillStyle = ink;
   for (const ex of [-0.42, 0.42]) {
     g.beginPath();
     g.arc(ex * R, -0.20 * R, 0.17 * R, 0, Math.PI * 2);
@@ -43,9 +43,9 @@ function head(g, R, { mouth = 'flat' } = {}) {
   g.stroke();
 }
 
-function body(g, R) {
+function body(g, R, ink = PALETTE.ink) {
   const lw = M.stroke * R;
-  g.strokeStyle = PALETTE.ink;
+  g.strokeStyle = ink;
   g.lineWidth = lw;
   g.lineCap = 'round';
   g.beginPath();
@@ -262,6 +262,7 @@ const ROLES = {
  */
 export function figure(g, x, y, R, {
   role = 'plain', mouth = 'flat', alpha = 1, scale = 1, tilt = 0,
+  ink = PALETTE.ink, arms = null,
 } = {}) {
   const spec = ROLES[role] || {};
   g.save();
@@ -270,11 +271,12 @@ export function figure(g, x, y, R, {
   if (scale !== 1) g.scale(scale, scale);
   if (tilt) g.rotate(tilt);
 
-  body(g, R);
+  body(g, R, ink);
+  if (arms) arms(g, R, ink);
   if (spec.capeColor) cape(g, R, spec.capeColor);
   if (spec.chestCross) cross(g, 0, 1.95 * R, 0.9 * R, spec.chestCross, 0.05 * R);
   if (spec.badge) spec.badge(g, R);
-  head(g, R, { mouth });
+  head(g, R, { mouth, ink });
   if (spec.hat) spec.hat(g, R);
   if (spec.prop) spec.prop(g, R);
 

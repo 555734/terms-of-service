@@ -1,6 +1,6 @@
-// Two films share one engine: the first proves the technique, the second uses
-// it for a full-length script.
+// Three films share one engine.
 export async function loadFilm(name) {
   if (name === 'pope') return import('./scenes.js');
-  return import('./ccp.js');
+  if (name === 'ccp') return import('./ccp.js');
+  return import('./ccp2.js');
 }

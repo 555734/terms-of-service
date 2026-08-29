@@ -71,12 +71,19 @@ if (stillAt !== null) {
 
   const audio = path.join(OUT, `${filmName}-score.wav`);
   const useAudio = withAudio && !range && fs.existsSync(audio);
+  // The film burns in no sentences, so the narration rides along as a soft
+  // subtitle track: present for anyone who wants it, invisible by default.
+  const subs = path.join(OUT, `${filmName}.srt`);
+  const useSubs = !range && fs.existsSync(subs);
   const target = path.join(OUT, `${filmName}${range ? `-${from}-${to}` : ''}.mp4`);
 
   const ff = spawn(ffmpegPath(), [
     '-y',
     '-f', 'image2pipe', '-framerate', String(meta.fps), '-i', 'pipe:0',
-    ...(useAudio ? ['-i', audio, '-c:a', 'aac', '-b:a', '160k', '-shortest'] : []),
+    ...(useAudio ? ['-i', audio] : []),
+    ...(useSubs ? ['-i', subs] : []),
+    ...(useAudio ? ['-c:a', 'aac', '-b:a', '160k', '-shortest'] : []),
+    ...(useSubs ? ['-c:s', 'mov_text', '-metadata:s:s:0', 'language=jpn'] : []),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', fast ? '20' : '17',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
     target,

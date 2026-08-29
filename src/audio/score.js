@@ -22,7 +22,8 @@ const FIGURES = [
 // Duration and cut points come from the film itself, so a retimed script
 // retimes the music with it.
 const filmName = process.argv[2] || 'ccp';
-const { film } = await import(filmName === 'pope' ? '../scenes.js' : '../ccp.js');
+const { loadFilm } = await import('../films.js');
+const { film } = await loadFilm(filmName);
 const DURATION = film.duration;
 const CUTS = film.marks.map((m) => m.start).filter((v) => v > 0);
 
