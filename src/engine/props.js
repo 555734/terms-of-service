@@ -175,8 +175,17 @@ export function pyramid(g, cx, baseY, tiers, {
 
     if (shown > 0.6) {
       g.globalAlpha *= (shown - 0.6) / 0.4;
+      // Narrow upper tiers cannot hold the full-size label, so shrink it to
+      // whatever fits inside the bar rather than letting it spill over.
+      const avail = w / 2 - 24;
+      let ls = labelSize;
+      g.font = `bold ${ls}px ${JP}`;
+      while (ls > 15 && g.measureText(tiers[i].label).width > avail) {
+        ls -= 1;
+        g.font = `bold ${ls}px ${JP}`;
+      }
       jp(g, tiers[i].label, cx - 14, y - tierH / 2 + labelSize * 0.36, {
-        size: labelSize, align: 'right',
+        size: ls, align: 'right',
         color: isActive ? '#fff6e0' : PALETTE.text,
       });
       jp(g, tiers[i].count, cx + 14, y - tierH / 2 + labelSize * 0.36, {

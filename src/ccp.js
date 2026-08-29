@@ -607,7 +607,7 @@ const step3 = makeSection('step3', [
   if (i >= 6) {
     g.save();
     g.globalAlpha *= ease.out(s.in(t, 6, 0.5));
-    ex(g, CX, 200, 40, CCP.red, 11);
+    ex(g, CX - 205, 238, 32, CCP.red, 11);
     g.restore();
   }
 });
