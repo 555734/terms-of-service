@@ -290,7 +290,7 @@ export const CUTS = [
     draw(g, u) {
       person(g, 280, 660, 66, { ink: INK.hero });
       text(g, '決まった職業', 830, 320, { size: 72, p: p(u, 2.4, 0.5), color: INK.soft });
-      cross(g, 830, 320, 92, p(u, 4.6, 0.45));
+      strike(g, 830, 320, 300, p(u, 4.6, 0.5));
     } },
 
   { id: 31, dur: 7.0, says: ['地方で出世する人もいれば、中央政府や党の機関、軍などを通る人もいます。'],
@@ -326,17 +326,17 @@ export const CUTS = [
       ];
       people.forEach(([who, role, at], i) => {
         const q = p(u, at, 0.5);
-        const x = 330 + (i % 2) * 620, y = 190 + Math.floor(i / 2) * 330;
-        photo(g, x, y, 220, 220, `${who} の公式写真`, { p: q });
-        text(g, who, x, y + 145, { size: 40, p: q });
-        text(g, role, x, y + 190, { size: 26, p: q, color: INK.party });
+        const x = 330 + (i % 2) * 620, y = 175 + Math.floor(i / 2) * 305;
+        photo(g, x, y, 200, 200, `${who} の公式写真`, { p: q });
+        text(g, who, x, y + 135, { size: 38, p: q });
+        text(g, role, x, y + 178, { size: 25, p: q, color: INK.party });
       });
     } },
 
   { id: 35, dur: 7.5, says: ['つまり中央委員になったところで「あと一回昇進すればトップ」というわけではありません。'],
     draw(g, u) {
       text(g, 'あと一回昇進すればトップ', CX, 330, { size: 62, p: p(u, 0.4, 0.5), color: INK.soft });
-      cross(g, CX, 330, 130, p(u, 4.0, 0.45));
+      strike(g, CX, 330, 680, p(u, 4.0, 0.6));
     } },
 
   { id: 36, dur: 9.5, says: ['そこからさらに巨大な地方組織や中央組織を任され、政治局に入る候補として名前が出るところまで登る必要があります。'],
