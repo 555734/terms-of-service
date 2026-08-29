@@ -3,19 +3,28 @@ import fs from 'node:fs';
 // A small additive-synthesis score written straight to PCM. No samples, no
 // instrument library: every value below is computed.
 const SR = 44100;
-const DURATION = Number(process.env.SCORE_SECONDS || 37);
 const BAR = 2.4;                       // 100 bpm, four beats to the bar
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
-const PROGRESSION = [
-  [57, 60, 64, 69], // Am
-  [53, 57, 60, 65], // F
-  [60, 64, 67, 72], // C
-  [55, 59, 62, 67], // G
+// Two four-bar turnarounds, alternated every eight bars so a five-minute
+// score does not settle into one loop.
+const PROGRESSIONS = [
+  [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]], // Am F C G
+  [[57, 60, 64, 69], [52, 55, 59, 64], [53, 57, 60, 65], [55, 59, 62, 67]], // Am Em F G
 ];
 
-// Scene boundaries; a soft noise sweep marks each cut.
-const CUTS = [11, 20, 29];
+// Arpeggio shapes, swapped every four bars.
+const FIGURES = [
+  [0, 1, 2, 3, 2, 1, 2, 3],
+  [0, 2, 1, 3, 2, 0, 1, 2],
+];
+
+// Duration and cut points come from the film itself, so a retimed script
+// retimes the music with it.
+const filmName = process.argv[2] || 'ccp';
+const { film } = await import(filmName === 'pope' ? '../scenes.js' : '../ccp.js');
+const DURATION = film.duration;
+const CUTS = film.marks.map((m) => m.start).filter((v) => v > 0);
 
 function pluck(t, f) {
   if (t < 0) return 0;
@@ -43,11 +52,12 @@ function build() {
 
   // --- melodic voices ---
   for (let bar = 0; bar * BAR < DURATION; bar++) {
-    const chord = PROGRESSION[bar % PROGRESSION.length];
+    const prog = PROGRESSIONS[Math.floor(bar / 8) % PROGRESSIONS.length];
+    const chord = prog[bar % prog.length];
     const t0 = bar * BAR;
 
-    // Arpeggio: eight notes per bar, walking up and back down the chord.
-    const order = [0, 1, 2, 3, 2, 1, 2, 3];
+    // Arpeggio: eight notes per bar, walking around the chord.
+    const order = FIGURES[Math.floor(bar / 4) % FIGURES.length];
     order.forEach((step, i) => {
       const start = t0 + i * (BAR / 8);
       const f = midi(chord[step] + (i >= 4 ? 12 : 0));
@@ -72,7 +82,9 @@ function build() {
       }
     }
 
-    // Sustained pad, lightly detuned across the stereo field.
+    // Sustained pad, lightly detuned across the stereo field. Dropped every
+    // fourth bar so the texture breathes.
+    if (bar % 4 === 3) continue;
     const s0 = Math.floor(t0 * SR);
     const len = Math.floor(BAR * SR);
     for (let s = 0; s < len && s0 + s < n; s++) {
@@ -155,7 +167,7 @@ function wav({ L, R, n }) {
   return buf;
 }
 
-const out = process.argv[2] || 'out/score.wav';
+const out = `out/${filmName}-score.wav`;
 fs.mkdirSync(out.replace(/\/[^/]+$/, ''), { recursive: true });
 fs.writeFileSync(out, wav(build()));
-console.log(`wrote ${out} (${DURATION}s, ${SR} Hz stereo)`);
+console.log(`wrote ${out} (${DURATION.toFixed(1)}s, ${SR} Hz stereo, ${CUTS.length} cuts)`);

@@ -17,9 +17,22 @@ function ffmpegPath() {
   return guesses.find((p) => fs.existsSync(p)) || 'ffmpeg';
 }
 
-const args = process.argv.slice(2);
-const stillAt = args.includes('--still') ? Number(args[args.indexOf('--still') + 1]) : null;
-const audio = args.includes('--no-audio') ? null : path.join(OUT, 'score.wav');
+const argv = process.argv.slice(2);
+const flag = (name, fallback = null) => {
+  const i = argv.indexOf(name);
+  return i === -1 ? fallback : argv[i + 1];
+};
+
+const filmName = flag('--film', 'ccp');
+const stillAt = argv.includes('--still') ? Number(flag('--still')) : null;
+const range = flag('--range');            // e.g. --range 30:45, for spot checks
+const fast = argv.includes('--fast');     // JPEG frames: ~3x quicker, preview only
+const withAudio = !argv.includes('--no-audio');
+
+// Frames leave the page as data URLs. That is an order of magnitude cheaper
+// than a Playwright element screenshot, which dominated the render otherwise.
+const MIME = fast ? 'image/jpeg' : 'image/png';
+const QUALITY = fast ? 0.94 : undefined;
 
 const { server, port } = await serve(0);
 const browser = await chromium.launch({ args: ['--force-color-profile=srgb'] });
@@ -27,25 +40,44 @@ const page = await browser.newPage({
   viewport: { width: 1280, height: 720 },
   deviceScaleFactor: 1,
 });
-await page.goto(`http://127.0.0.1:${port}/src/player.html?still`, { waitUntil: 'load' });
+await page.goto(`http://127.0.0.1:${port}/src/player.html?still&film=${filmName}`, { waitUntil: 'load' });
 await page.evaluate(() => window.__ready);
 
 const meta = await page.evaluate(() => window.__meta);
-const stage = page.locator('#stage');
+
+async function grab(t) {
+  const url = await page.evaluate(([mime, q, time]) => {
+    window.__frame(time);
+    return document.getElementById('stage').toDataURL(mime, q);
+  }, [MIME, QUALITY, t]);
+  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+}
 
 if (stillAt !== null) {
-  await page.evaluate((t) => window.__frame(t), stillAt);
-  const file = path.join(OUT, `still-${stillAt}.png`);
-  await stage.screenshot({ path: file });
+  const file = path.join(OUT, `still-${filmName}-${stillAt}.png`);
+  const url = await page.evaluate((t) => {
+    window.__frame(t);
+    return document.getElementById('stage').toDataURL('image/png');
+  }, stillAt);
+  fs.writeFileSync(file, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
   console.log(`still -> ${file}`);
 } else {
-  const total = Math.round(meta.duration * meta.fps);
-  const target = path.join(OUT, 'you-can-never-become-pope.mp4');
+  const [from, to] = range
+    ? range.split(':').map(Number)
+    : [0, meta.duration];
+  const first = Math.round(from * meta.fps);
+  const last = Math.round(to * meta.fps);
+  const total = last - first;
+
+  const audio = path.join(OUT, `${filmName}-score.wav`);
+  const useAudio = withAudio && !range && fs.existsSync(audio);
+  const target = path.join(OUT, `${filmName}${range ? `-${from}-${to}` : ''}.mp4`);
+
   const ff = spawn(ffmpegPath(), [
     '-y',
     '-f', 'image2pipe', '-framerate', String(meta.fps), '-i', 'pipe:0',
-    ...(audio && fs.existsSync(audio) ? ['-i', audio, '-c:a', 'aac', '-b:a', '160k', '-shortest'] : []),
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
+    ...(useAudio ? ['-i', audio, '-c:a', 'aac', '-b:a', '160k', '-shortest'] : []),
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', fast ? '20' : '17',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
     target,
   ], { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -63,11 +95,14 @@ if (stillAt !== null) {
 
   const t0 = Date.now();
   for (let i = 0; i < total; i++) {
-    await page.evaluate((t) => window.__frame(t), i / meta.fps);
-    await write(await stage.screenshot({ type: 'png' }));
-    if (i % 60 === 0 || i === total - 1) {
-      const pct = (((i + 1) / total) * 100).toFixed(1);
-      process.stdout.write(`\rframe ${i + 1}/${total}  ${pct}%  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    await write(await grab((first + i) / meta.fps));
+    if (i % 120 === 0 || i === total - 1) {
+      const el = (Date.now() - t0) / 1000;
+      const eta = i > 0 ? (el / (i + 1)) * (total - i - 1) : 0;
+      process.stdout.write(
+        `\rframe ${i + 1}/${total}  ${(((i + 1) / total) * 100).toFixed(1)}%  ` +
+        `${el.toFixed(0)}s elapsed  ~${eta.toFixed(0)}s left   `
+      );
     }
   }
   ff.stdin.end();

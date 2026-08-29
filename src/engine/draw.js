@@ -123,12 +123,69 @@ export function scroll(g, x, y, w, h, rows = 7, seedPhase = 0) {
   }
 }
 
+// Five-pointed star, point up.
+export function starPath(g, x, y, r, fill, lw = 0, stroke = PALETTE.ink) {
+  const p = new Path2D();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.404 : r;
+    const px = x + Math.cos(a) * rr;
+    const py = y + Math.sin(a) * rr;
+    if (i === 0) p.moveTo(px, py); else p.lineTo(px, py);
+  }
+  p.closePath();
+  outlined(g, p, fill, lw, stroke);
+  return p;
+}
+
+export const JP = '"IPAPGothic", "IPAGothic", "Noto Sans CJK JP", sans-serif';
+export const SERIF = '"Bitstream Charter", Charter, Georgia, serif';
+
+// Break a Japanese string to fit a width. No spaces to break on, so it breaks
+// between characters, with a minimal kinsoku pass to keep closing punctuation
+// off the start of a line.
+const NO_LINE_START = '、。，．・：；！？」』）】〉》”’ぁぃぅぇぉっゃゅょゎヵヶァィゥェォッャュョー';
+export function wrapJa(g, str, maxWidth) {
+  const out = [];
+  let line = '';
+  for (const ch of str) {
+    if (ch === '\n') { out.push(line); line = ''; continue; }
+    if (g.measureText(line + ch).width > maxWidth && line) {
+      if (NO_LINE_START.includes(ch) && line.length > 1) {
+        const moved = line.slice(-1);
+        out.push(line.slice(0, -1));
+        line = moved + ch;
+      } else {
+        out.push(line);
+        line = ch;
+      }
+    } else {
+      line += ch;
+    }
+  }
+  if (line) out.push(line);
+  return out;
+}
+
 export function text(g, str, x, y, {
-  size = 40, color = PALETTE.text, align = 'left', weight = 'bold', baseline = 'alphabetic',
+  size = 40, color = PALETTE.text, align = 'left', weight = 'bold',
+  baseline = 'alphabetic', font = SERIF,
 } = {}) {
   g.fillStyle = color;
-  g.font = `${weight} ${size}px "Bitstream Charter", Charter, Georgia, serif`;
+  g.font = `${weight} ${size}px ${font}`;
   g.textAlign = align;
   g.textBaseline = baseline;
   g.fillText(str, x, y);
+  // IPA Gothic ships no bold face, so weight is thickened with a hairline
+  // stroke rather than left to the browser's synthetic bold.
+  if (weight === 'bold' && font === JP) {
+    g.strokeStyle = color;
+    g.lineWidth = size * 0.035;
+    g.lineJoin = 'round';
+    g.strokeText(str, x, y);
+  }
+}
+
+export function jp(g, str, x, y, opts = {}) {
+  text(g, str, x, y, { font: JP, ...opts });
 }

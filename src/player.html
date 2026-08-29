@@ -6,37 +6,43 @@
 <style>
   html, body { margin: 0; background: #1b1a18; height: 100%; }
   body { display: grid; place-items: center; }
-  canvas { width: 1280px; max-width: 100vw; image-rendering: auto; display: block; }
+  canvas { width: 1280px; max-width: 100vw; display: block; }
 </style>
 </head>
 <body>
 <canvas id="stage" width="1280" height="720"></canvas>
 <script type="module">
-  import { film, FPS } from './scenes.js';
-
+  const params = new URLSearchParams(location.search);
   const canvas = document.getElementById('stage');
   const g = canvas.getContext('2d', { alpha: false });
 
-  function frame(t) {
-    g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    film.draw(g, t);
-    g.restore();
-  }
+  // __ready is assigned synchronously, before any await, so a driver that
+  // waits on it after 'load' never races the dynamic import.
+  window.__ready = (async () => {
+    const { loadFilm } = await import('./films.js');
+    const { film, FPS } = await loadFilm(params.get('film') || 'ccp');
 
-  // Exposed for the offline renderer, which steps time by hand.
-  window.__frame = frame;
-  window.__meta = { duration: film.duration, fps: FPS };
-  window.__ready = document.fonts.ready.then(() => { frame(0); return true; });
+    const frame = (t) => {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      film.draw(g, t);
+    };
 
-  // Live preview when opened in a browser, disabled during offline rendering.
-  if (!location.search.includes('still')) {
-    const t0 = performance.now();
-    (function loop(now) {
-      frame(((now - t0) / 1000) % film.duration);
-      requestAnimationFrame(loop);
-    })(t0);
-  }
+    window.__frame = frame;
+    window.__meta = { duration: film.duration, fps: FPS };
+
+    await document.fonts.ready;
+    frame(0);
+
+    // Live preview in a browser; the offline renderer steps time by hand.
+    if (!params.has('still')) {
+      const t0 = performance.now();
+      (function loop(now) {
+        frame(((now - t0) / 1000) % film.duration);
+        requestAnimationFrame(loop);
+      })(t0);
+    }
+    return true;
+  })();
 </script>
 </body>
 </html>

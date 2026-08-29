@@ -1,5 +1,5 @@
 import { PALETTE } from './palette.js';
-import { outlined, cross } from './draw.js';
+import { outlined, cross, starPath } from './draw.js';
 
 // Every figure is described in units of the head radius R, with the head
 // centre at the local origin. Proportions were measured off the reference
@@ -235,8 +235,16 @@ function crozier(g, R) {
 
 // --- Public API -----------------------------------------------------------
 
+// A red star worn on the chest: rank in this film is carried by badges and by
+// which tier of the pyramid a figure stands on, not by costume.
+function starBadge(g, R, color) {
+  starPath(g, 0, 1.72 * R, 0.42 * R, color, 0.05 * R);
+}
+
 const ROLES = {
   plain:    {},
+  member:   { badge: (g, R) => starBadge(g, R, PALETTE.red) },
+  leader:   { badge: (g, R) => starBadge(g, R, PALETTE.gold) },
   pope:     { hat: mitre,        cape: null,           prop: crozier },
   cardinal: { hat: cardinalCap,  capeColor: PALETTE.red },
   nuncio:   { hat: nuncioCap,    capeColor: PALETTE.magenta, chestCross: PALETTE.gold },
@@ -265,6 +273,7 @@ export function figure(g, x, y, R, {
   body(g, R);
   if (spec.capeColor) cape(g, R, spec.capeColor);
   if (spec.chestCross) cross(g, 0, 1.95 * R, 0.9 * R, spec.chestCross, 0.05 * R);
+  if (spec.badge) spec.badge(g, R);
   head(g, R, { mouth });
   if (spec.hat) spec.hat(g, R);
   if (spec.prop) spec.prop(g, R);
