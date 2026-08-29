@@ -82,10 +82,11 @@ if (stillAt !== null) {
     '-f', 'image2pipe', '-framerate', String(meta.fps), '-i', 'pipe:0',
     ...(useAudio ? ['-i', audio] : []),
     ...(useSubs ? ['-i', subs] : []),
-    ...(useAudio ? ['-c:a', 'aac', '-b:a', '160k', '-shortest'] : []),
+    ...(useAudio ? ['-c:a', 'aac', '-b:a', '160k'] : []),
     ...(useSubs ? ['-c:s', 'mov_text', '-metadata:s:s:0', 'language=jpn'] : []),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', fast ? '20' : '17',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    '-t', String(to - from),
     target,
   ], { stdio: ['pipe', 'ignore', 'pipe'] });
 

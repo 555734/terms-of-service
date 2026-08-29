@@ -379,7 +379,7 @@ function actCc(g, t) {
 function actCareer(g, t) {
   if (t < T('e1') - 0.6 || t > T('f1') + 1.2) return;
 
-  if (t < T('e4')) {
+  if (t < T('e3') + 0.6) {
     word(g, 200, Y.road - 300, '決まった職業', { size: 46, p: N.in(t, 'e2', 0.5), color: INK.soft });
     bigX(g, 200, Y.road - 300, 52, N.in(t, 'e2', 0.4, 0.6));
   }
